@@ -169,12 +169,23 @@ describe('Dodo price validation', () => {
     ).toBe(true);
   });
 
-  it('rejects a mismatched amount or currency', () => {
+  it('accepts an existing subscription priced before a price change', () => {
+    configure();
+    // Sold at $1, list price has since moved to $7. Renewal must still work.
+    expect(
+      validateSubscriptionPrice({
+        product_id: 'pdt_monthly',
+        recurring_pre_tax_amount: 100,
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('rejects a missing amount or a mismatched currency', () => {
     configure();
     expect(
       validateSubscriptionPrice({
         product_id: 'pdt_monthly',
-        recurring_pre_tax_amount: MONTHLY / 2,
+        recurring_pre_tax_amount: 0,
       }).ok,
     ).toBe(false);
     expect(

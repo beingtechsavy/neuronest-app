@@ -214,12 +214,20 @@ export function validateSubscriptionPrice(subscription: {
   const expected = expectedPriceForProduct(subscription.product_id);
   if (!expected) return { ok: false, reason: 'unknown product' };
 
-  // Tax is added on top of the list price (18% GST in India, 19–20% VAT in the
-  // EU), so the reported figure is a floor to check, not an equality. The
-  // product id is set by Dodo from a checkout we created, which is the real gate.
-  const reported = normalizeAmountMinor(subscription.recurring_pre_tax_amount, expected.amount);
-  if (reported !== null && reported + 1 < expected.amount) {
-    return { ok: false, reason: 'amount below list price' };
+  // The product id is set by Dodo from a checkout we created, so it is the real
+  // gate. The amount is a sanity floor, not an equality: customers pay list
+  // price plus their country's tax, and a subscription keeps the price it was
+  // sold at when the list price later changes.
+  const raw = subscription.recurring_pre_tax_amount;
+  if (raw !== undefined && raw !== null) {
+    const reported = typeof raw === 'string' ? Number(raw) : raw;
+    if (!Number.isFinite(reported) || reported < 0.5) {
+      return { ok: false, reason: 'amount below the minimum' };
+    }
+    const minor = reported < 50 ? Math.round(reported * 100) : reported;
+    if (Math.abs(minor - expected.amount) > 1) {
+      console.warn('Dodo subscription price differs from the current list price:', minor, 'vs', expected.amount);
+    }
   }
   if (subscription.currency && subscription.currency.toUpperCase() !== expected.currency) {
     return { ok: false, reason: 'currency mismatch' };
