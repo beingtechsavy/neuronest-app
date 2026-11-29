@@ -12,6 +12,7 @@ import {
   verifyDodoWebhookSignature,
 } from '@/lib/payments/dodo';
 import { sendPaymentReceiptEmail } from '@/lib/email-service';
+import { formatMoney } from '@/lib/formatMoney';
 
 export const runtime = 'nodejs';
 
@@ -171,7 +172,7 @@ async function recordPayment(
       email,
       (profile?.username as string | undefined) || email.split('@')[0],
       'Pro',
-      `$${(amount / 100).toFixed(2)} ${currency}`,
+      formatMoney(amount, currency),
       paymentId,
       new Date().toISOString(),
     );

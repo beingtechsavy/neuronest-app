@@ -5,6 +5,7 @@ import { Heart } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabaseClient';
 import { CardInset } from '@/components/ui';
+import { formatMoney } from '@/lib/formatMoney';
 
 interface SupporterEntry {
   id: string;
@@ -17,8 +18,8 @@ interface SupporterEntry {
 }
 
 function formatAmount(amount: number, currency: string): string {
-  const value = (amount / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
-  return currency === 'INR' ? `₹${value}` : `$${value}`;
+  // Whole units only on the wall: "$5" reads as a gesture, "$5.00" as a bill.
+  return formatMoney(amount, currency, { decimals: 0 });
 }
 
 /**
