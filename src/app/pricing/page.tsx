@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Check, Clock, Coffee, ExternalLink, Heart, Loader2, Sparkles, Zap } from 'lucide-react';
+import { Check, Coffee, ExternalLink, Heart, Loader2, Sparkles, Zap } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { trackEvent } from '@/lib/rescue/rescueAnalytics';
 import { MarketingShell } from '@/components/MarketingShell';
@@ -63,6 +63,8 @@ export default function PricingPage() {
   const [waitlistState, setWaitlistState] = useState<'idle' | 'loading' | 'joined'>('idle');
   const [waitlistMessage, setWaitlistMessage] = useState<string | null>(null);
   const [donating, setDonating] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [proUnavailable, setProUnavailable] = useState(false);
   const [donationChip, setDonationChip] = useState<number>(DONATION_PRESET_AMOUNTS[1]);
   const [customAmount, setCustomAmount] = useState('');
   const [donationName, setDonationName] = useState('');
@@ -104,6 +106,38 @@ export default function PricingPage() {
     } catch (error) {
       setWaitlistState('idle');
       setWaitlistMessage(error instanceof Error ? error.message : 'Unable to join the waitlist');
+    }
+  }
+
+  // ── Pro checkout ────────────────────────────────────────────────────────────
+  async function startProCheckout() {
+    setCheckoutLoading(true);
+    setMessage(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        window.location.href = '/signup?redirect=/pricing';
+        return;
+      }
+      const response = await fetch('/api/payments/dodo/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ billingCycle }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        // Not configured yet (503): fall back to the waitlist instead of a dead button.
+        if (response.status === 503) { setProUnavailable(true); return; }
+        throw new Error(data.error || 'Unable to start checkout');
+      }
+      if (typeof data.url !== 'string' || !data.url) {
+        throw new Error('Checkout did not return a payment link');
+      }
+      window.location.href = data.url;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to start checkout');
+    } finally {
+      setCheckoutLoading(false);
     }
   }
 
@@ -189,8 +223,8 @@ export default function PricingPage() {
         className="mb-6 inline-flex rounded-xl border border-[#3F4147] bg-[#1E1F22] p-1"
       >
         {([
-          { value: 'monthly' as const, label: `Monthly · ${PRO_PRICES.monthly.display} (planned)` },
-          { value: 'yearly' as const, label: `Yearly · ${PRO_PRICES.yearly.display} (planned)` },
+          { value: 'monthly' as const, label: `Monthly · ${PRO_PRICES.monthly.display}` },
+          { value: 'yearly' as const, label: `Yearly · ${PRO_PRICES.yearly.display}` },
         ]).map((option) => (
           <button
             key={option.value}
@@ -231,11 +265,11 @@ export default function PricingPage() {
 
         <Card className="relative flex flex-col border-[#14B8A6]/40 p-6 sm:p-7">
           <p className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-[#0D9488]/20 px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[#2DD4BF]">
-            <Clock size={12} aria-hidden="true" />
-            Pro · launching soon
+            <Zap size={12} aria-hidden="true" />
+            Pro
           </p>
           <h2 className="text-lg font-bold tracking-tight">Pro</h2>
-          <p className="mt-1 text-sm text-[#949BA4]">Founding members get first access when international checkout opens.</p>
+          <p className="mt-1 text-sm text-[#949BA4]">Cancel anytime. Tax is calculated and remitted at checkout.</p>
           <p className="mt-5 text-3xl font-bold tracking-tight tabular-nums">
             {PRO_PRICES[billingCycle].display}
             <span className="text-base font-normal text-[#949BA4]">
@@ -250,33 +284,52 @@ export default function PricingPage() {
               </li>
             ))}
           </ul>
-          {waitlistState === 'joined' ? (
-            <div className="rounded-xl border border-[#23A55A]/40 bg-[#23A55A]/10 p-3 text-center text-sm text-[#DBDEE1]">
-              You&rsquo;re on the list 💛
-            </div>
+          {proUnavailable ? (
+            waitlistState === 'joined' ? (
+              <div className="rounded-xl border border-[#23A55A]/40 bg-[#23A55A]/10 p-3 text-center text-sm text-[#DBDEE1]">
+                You&rsquo;re on the list 💛
+              </div>
+            ) : (
+              <>
+                {!signedIn && (
+                  <Input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    aria-label="Email for Pro launch notification"
+                    value={waitlistEmail}
+                    onChange={(event) => setWaitlistEmail(event.target.value)}
+                    className="mb-3"
+                  />
+                )}
+                <Button
+                  size="lg"
+                  fullWidth
+                  onClick={joinWaitlist}
+                  disabled={waitlistState === 'loading'}
+                >
+                  {waitlistState === 'loading' && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+                  {waitlistState === 'loading' ? 'Joining…' : 'Join the Pro waitlist'}
+                </Button>
+              </>
+            )
           ) : (
             <>
-              {!signedIn && (
-                <Input
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  aria-label="Email for Pro launch notification"
-                  value={waitlistEmail}
-                  onChange={(event) => setWaitlistEmail(event.target.value)}
-                  className="mb-3"
-                />
-              )}
               <Button
                 size="lg"
                 fullWidth
-                onClick={joinWaitlist}
-                disabled={waitlistState === 'loading'}
+                onClick={startProCheckout}
+                disabled={checkoutLoading}
               >
-                {waitlistState === 'loading' && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
-                {waitlistState === 'loading' ? 'Joining…' : 'Join the Pro waitlist'}
+                {checkoutLoading && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+                {checkoutLoading
+                  ? 'Opening checkout…'
+                  : `Upgrade to Pro · ${PRO_PRICES[billingCycle].display}`}
               </Button>
+              <p className="mt-3 text-center text-xs text-[#6E747B]">
+                Secure checkout by Dodo Payments. Cancel anytime.
+              </p>
             </>
           )}
         </Card>

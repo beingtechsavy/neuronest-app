@@ -50,6 +50,13 @@ export const serverEnv = {
   RAZORPAY_PRO_YEARLY_PAYMENT_LINK: process.env.RAZORPAY_PRO_YEARLY_PAYMENT_LINK,
   // Optional; required only if Buy Me a Coffee webhook auto-sync is enabled in production.
   BUYMEACOFFEE_WEBHOOK_SECRET: process.env.BUYMEACOFFEE_WEBHOOK_SECRET,
+  // Dodo Payments — merchant of record for Pro subscriptions.
+  DODO_PAYMENTS_API_KEY: process.env.DODO_PAYMENTS_API_KEY,
+  DODO_PAYMENTS_WEBHOOK_KEY: process.env.DODO_PAYMENTS_WEBHOOK_KEY,
+  DODO_PAYMENTS_ENVIRONMENT: process.env.DODO_PAYMENTS_ENVIRONMENT,
+  DODO_PRODUCT_PRO_MONTHLY: process.env.DODO_PRODUCT_PRO_MONTHLY,
+  DODO_PRODUCT_PRO_YEARLY: process.env.DODO_PRODUCT_PRO_YEARLY,
+  DODO_PAYMENTS_RETURN_URL: process.env.DODO_PAYMENTS_RETURN_URL,
 } as const;
 
 export type ServerEnv = typeof serverEnv;
