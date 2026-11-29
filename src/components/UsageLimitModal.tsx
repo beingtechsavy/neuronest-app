@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Crown, Zap, Sparkles, ArrowRight } from 'lucide-react';
 import { UserPlanInfo, formatPlanName } from '@/lib/subscriptionLimits';
+import { PRO_PRICES } from '@/lib/payments/prices';
 import { Button, CardInset, IconBadge, Modal, ModalActions } from '@/components/ui';
 
 interface UsageLimitModalProps {
@@ -85,7 +86,7 @@ export default function UsageLimitModal({
     
     options.push({
       name: 'Pro',
-      price: '$7/month',
+      price: PRO_PRICES.monthly.label,
       benefits: limitType === 'subjects' ? 'Unlimited projects' :
                limitType === 'ai' ? '20 AI breakdowns/day' :
                'Cloud Rescue history',

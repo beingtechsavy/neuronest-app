@@ -8,6 +8,6 @@ export type BillingCycle = 'monthly' | 'yearly';
  * Client-safe: no node built-ins here. `lib/payments/razorpay.ts` re-exports it.
  */
 export const PRO_PRICES = {
-  monthly: { amount: 700, currency: 'USD', display: '$7', label: '$7/month' },
+  monthly: { amount: 100, currency: 'USD', display: '$1', label: '$1/month' },
   yearly: { amount: 7000, currency: 'USD', display: '$70', label: '$70/year' },
 } as const;

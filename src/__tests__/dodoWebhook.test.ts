@@ -7,6 +7,9 @@ import {
   validateSubscriptionPrice,
   verifyDodoWebhookSignature,
 } from '@/lib/payments/dodo';
+import { PRO_PRICES } from '@/lib/payments/prices';
+
+const MONTHLY = PRO_PRICES.monthly.amount;
 
 const KEY = Buffer.from('neuronest-test-webhook-key');
 const SECRET = `whsec_${KEY.toString('base64')}`;
@@ -108,7 +111,7 @@ describe('Dodo price validation', () => {
     expect(
       validateSubscriptionPrice({
         product_id: 'pdt_monthly',
-        recurring_pre_tax_amount: 700,
+        recurring_pre_tax_amount: MONTHLY,
         currency: 'USD',
       }),
     ).toEqual({ ok: true, cycle: 'monthly' });
@@ -116,9 +119,9 @@ describe('Dodo price validation', () => {
 
   it('accepts a major-unit amount from the same product', () => {
     configure();
-    expect(amountMatches(7, 700)).toBe(true);
-    expect(amountMatches(700, 700)).toBe(true);
-    expect(amountMatches('700', 700)).toBe(true);
+    expect(amountMatches(MONTHLY / 100, MONTHLY)).toBe(true);
+    expect(amountMatches(MONTHLY, MONTHLY)).toBe(true);
+    expect(amountMatches(String(MONTHLY), MONTHLY)).toBe(true);
   });
 
   it('accepts a subscription payload that omits the amount', () => {
@@ -132,19 +135,22 @@ describe('Dodo price validation', () => {
   it('rejects an unknown product', () => {
     configure();
     expect(
-      validateSubscriptionPrice({ product_id: 'pdt_other', recurring_pre_tax_amount: 700 }).ok,
+      validateSubscriptionPrice({ product_id: 'pdt_other', recurring_pre_tax_amount: MONTHLY }).ok,
     ).toBe(false);
   });
 
   it('rejects a mismatched amount or currency', () => {
     configure();
     expect(
-      validateSubscriptionPrice({ product_id: 'pdt_monthly', recurring_pre_tax_amount: 100 }).ok,
+      validateSubscriptionPrice({
+        product_id: 'pdt_monthly',
+        recurring_pre_tax_amount: MONTHLY * 2,
+      }).ok,
     ).toBe(false);
     expect(
       validateSubscriptionPrice({
         product_id: 'pdt_monthly',
-        recurring_pre_tax_amount: 700,
+        recurring_pre_tax_amount: MONTHLY,
         currency: 'INR',
       }).ok,
     ).toBe(false);
