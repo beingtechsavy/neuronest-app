@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminSupabase } from '@/lib/payments/entitlements';
 import {
-  amountMatches,
   expectedPriceForProduct,
+  extractCustomerId,
+  extractMetadataUserId,
   mapSubscriptionEventToStatus,
+  normalizeAmountMinor,
   redactDodoPayload,
   validateSubscriptionPrice,
   verifyDodoWebhookSignature,
@@ -18,9 +20,10 @@ interface DodoEvent {
   data?: {
     // subscription objects
     subscription_id?: string;
-    customer_id?: string;
-    customer?: { customer_id?: string };
-    product_id?: string;
+    customer_id?: string | null;
+    customer?: unknown;
+    metadata?: Record<string, unknown>;
+    product_id?: string | null;
     status?: string;
     next_billing_date?: string | null;
     current_period_end?: string | null;
@@ -61,12 +64,13 @@ async function applySubscriptionEvent(
   const access = mapSubscriptionEventToStatus(event.type || '');
   if (!access) return;
 
-  const customerId = data.customer_id || data.customer?.customer_id || null;
+  const customerId = extractCustomerId(data);
   const subscriptionId = data.subscription_id || data.id || null;
-  const userId = await resolveUserId(admin, customerId);
+  const userId =
+    extractMetadataUserId(data) || (await resolveUserId(admin, customerId));
 
   if (!userId) {
-    console.error('Dodo webhook: no user for customer', customerId);
+    console.error('Dodo webhook: no user for customer', customerId, 'keys:', Object.keys(data).join(','));
     return;
   }
 
@@ -115,20 +119,26 @@ async function recordPayment(
   const paymentId = data.payment_id || data.id;
   if (!paymentId) return;
 
-  const customerId = data.customer_id || data.customer?.customer_id || null;
-  const userId = await resolveUserId(admin, customerId);
+  const customerId = extractCustomerId(data);
+  const userId =
+    extractMetadataUserId(data) || (await resolveUserId(admin, customerId));
   if (!userId) {
     console.error('Dodo webhook: payment for unknown customer', customerId);
     return;
   }
 
   const expected = expectedPriceForProduct(data.product_id);
-  if (expected && !amountMatches(data.total_amount ?? data.amount, expected.amount)) {
-    console.error('Dodo webhook rejected payment: amount mismatch');
+  const paidMinor = normalizeAmountMinor(data.total_amount ?? data.amount, expected?.amount ?? 1);
+
+  // The customer pays the list price plus their country's tax, and the total is
+  // therefore higher than the product price. Check it as a floor so an Indian
+  // 18% GST sale or an EU VAT sale still records a receipt.
+  if (expected && paidMinor !== null && paidMinor + 1 < expected.amount) {
+    console.error('Dodo webhook rejected payment: amount below list price');
     return;
   }
 
-  const amount = Number(data.total_amount ?? data.amount ?? expected?.amount ?? 0);
+  const amount = paidMinor ?? expected?.amount ?? 0;
   const currency = (data.currency || expected?.currency || 'USD').toUpperCase();
 
   const { error } = await admin.from('payment_receipts').insert({

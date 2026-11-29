@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   amountMatches,
+  extractCustomerId,
+  extractMetadataUserId,
   mapSubscriptionEventToStatus,
   redactDodoPayload,
   validateSubscriptionPrice,
@@ -68,6 +70,23 @@ describe('Dodo webhook signature', () => {
   it('rejects when headers are missing or the secret is unset', () => {
     expect(verifyDodoWebhookSignature(body, { id, timestamp, signature: null }, SECRET, NOW).ok).toBe(false);
     expect(verifyDodoWebhookSignature(body, { id, timestamp, signature: 'v1,x' }, '', NOW).ok).toBe(false);
+  });
+});
+
+describe('Dodo customer resolution', () => {
+  it('finds the customer id in every shape the payload takes', () => {
+    expect(extractCustomerId({ customer_id: 'cus_1' })).toBe('cus_1');
+    expect(extractCustomerId({ customer: { customer_id: 'cus_2' } })).toBe('cus_2');
+    expect(extractCustomerId({ customer: { id: 'cus_3' } })).toBe('cus_3');
+    expect(extractCustomerId({ customer: 'cus_4' })).toBe('cus_4');
+    expect(extractCustomerId({})).toBeNull();
+    expect(extractCustomerId(null)).toBeNull();
+  });
+
+  it('reads the Supabase user id from metadata when Dodo echoes it', () => {
+    expect(extractMetadataUserId({ metadata: { supabase_user_id: 'user-1' } })).toBe('user-1');
+    expect(extractMetadataUserId({ metadata: {} })).toBeNull();
+    expect(extractMetadataUserId({})).toBeNull();
   });
 });
 
@@ -139,12 +158,23 @@ describe('Dodo price validation', () => {
     ).toBe(false);
   });
 
+  it('accepts a tax-inclusive total above the list price', () => {
+    configure();
+    // $1.00 list price with 18% Indian GST reported as 118 minor units.
+    expect(
+      validateSubscriptionPrice({
+        product_id: 'pdt_monthly',
+        recurring_pre_tax_amount: Math.round(MONTHLY * 1.18),
+      }).ok,
+    ).toBe(true);
+  });
+
   it('rejects a mismatched amount or currency', () => {
     configure();
     expect(
       validateSubscriptionPrice({
         product_id: 'pdt_monthly',
-        recurring_pre_tax_amount: MONTHLY * 2,
+        recurring_pre_tax_amount: MONTHLY / 2,
       }).ok,
     ).toBe(false);
     expect(

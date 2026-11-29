@@ -111,6 +111,36 @@ export function verifyDodoWebhookSignature(
 
 // ── Event → state ───────────────────────────────────────────────────────────
 
+/**
+ * Finds the customer id across the shapes Dodo has shipped: a top-level string,
+ * a nested `customer.customer_id`, `customer.id`, or a bare `customer` string.
+ * Returns null when none is present, so the caller can fall back to metadata.
+ */
+export function extractCustomerId(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const record = data as Record<string, unknown>;
+
+  for (const key of ['customer_id', 'customer', 'customer_details']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (value && typeof value === 'object') {
+      const nested = value as Record<string, unknown>;
+      const id = nested.customer_id ?? nested.id;
+      if (typeof id === 'string' && id.trim()) return id.trim();
+    }
+  }
+  return null;
+}
+
+/** The Supabase user id we attached to the checkout, when Dodo echoes it back. */
+export function extractMetadataUserId(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const metadata = (data as Record<string, unknown>).metadata;
+  if (!metadata || typeof metadata !== 'object') return null;
+  const id = (metadata as Record<string, unknown>).supabase_user_id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
 export type SubscriptionAccess = 'active' | 'cancelled';
 
 /**
@@ -148,6 +178,18 @@ export function amountMatches(reported: unknown, expectedMinor: number): boolean
   return value === expectedMinor || value === expectedMinor / 100;
 }
 
+/**
+ * Normalises a reported amount to minor units. Dodo mixes minor (118) and
+ * major (1.18) forms, so anything that looks like a fraction of the expected
+ * price is scaled up.
+ */
+export function normalizeAmountMinor(reported: unknown, expectedMinor: number): number | null {
+  const value = typeof reported === 'string' ? Number(reported) : reported;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (Number.isInteger(value) && value >= expectedMinor / 2) return value;
+  return Math.round(value * 100);
+}
+
 export function expectedPriceForProduct(productId: string | null | undefined): {
   cycle: BillingCycle;
   amount: number;
@@ -165,20 +207,19 @@ export function expectedPriceForProduct(productId: string | null | undefined): {
 }
 
 export function validateSubscriptionPrice(subscription: {
-  product_id?: string;
+  product_id?: string | null;
   recurring_pre_tax_amount?: number | string;
   currency?: string;
 }): { ok: true; cycle: BillingCycle } | { ok: false; reason: string } {
   const expected = expectedPriceForProduct(subscription.product_id);
   if (!expected) return { ok: false, reason: 'unknown product' };
 
-  // The product id is set by Dodo from a checkout we created, so it is already
-  // a strong gate. Only reject on amount when the field is actually present —
-  // a missing field must not silently block every activation.
-  if (subscription.recurring_pre_tax_amount !== undefined &&
-      subscription.recurring_pre_tax_amount !== null &&
-      !amountMatches(subscription.recurring_pre_tax_amount, expected.amount)) {
-    return { ok: false, reason: 'amount mismatch' };
+  // Tax is added on top of the list price (18% GST in India, 19–20% VAT in the
+  // EU), so the reported figure is a floor to check, not an equality. The
+  // product id is set by Dodo from a checkout we created, which is the real gate.
+  const reported = normalizeAmountMinor(subscription.recurring_pre_tax_amount, expected.amount);
+  if (reported !== null && reported + 1 < expected.amount) {
+    return { ok: false, reason: 'amount below list price' };
   }
   if (subscription.currency && subscription.currency.toUpperCase() !== expected.currency) {
     return { ok: false, reason: 'currency mismatch' };
