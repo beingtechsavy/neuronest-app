@@ -180,12 +180,23 @@ describe('Dodo price validation', () => {
     ).toBe(true);
   });
 
-  it('rejects a missing amount or a mismatched currency', () => {
+  it('accepts a fully discounted subscription at zero', () => {
     configure();
+    // Campus codes are 100% off; the product id is what grants access.
     expect(
       validateSubscriptionPrice({
         product_id: 'pdt_monthly',
         recurring_pre_tax_amount: 0,
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('rejects an invalid amount or a mismatched currency', () => {
+    configure();
+    expect(
+      validateSubscriptionPrice({
+        product_id: 'pdt_monthly',
+        recurring_pre_tax_amount: -100,
       }).ok,
     ).toBe(false);
     expect(

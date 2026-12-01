@@ -221,8 +221,10 @@ export function validateSubscriptionPrice(subscription: {
   const raw = subscription.recurring_pre_tax_amount;
   if (raw !== undefined && raw !== null) {
     const reported = typeof raw === 'string' ? Number(raw) : raw;
-    if (!Number.isFinite(reported) || reported < 0.5) {
-      return { ok: false, reason: 'amount below the minimum' };
+    // Zero is legitimate: a 100%-off campus code produces a $0 subscription.
+    // The product id above is the real gate, so only a negative is nonsense.
+    if (!Number.isFinite(reported) || reported < 0) {
+      return { ok: false, reason: 'invalid amount' };
     }
     const minor = reported < 50 ? Math.round(reported * 100) : reported;
     if (Math.abs(minor - expected.amount) > 1) {

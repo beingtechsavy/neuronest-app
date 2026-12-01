@@ -131,11 +131,10 @@ async function recordPayment(
   const expected = expectedPriceForProduct(data.product_id);
   const paidMinor = normalizeAmountMinor(data.total_amount ?? data.amount, expected?.amount ?? 1);
 
-  // The customer pays the list price plus their country's tax, and the total is
-  // therefore higher than the product price. Check it as a floor so an Indian
-  // 18% GST sale or an EU VAT sale still records a receipt.
-  if (expected && paidMinor !== null && paidMinor + 1 < expected.amount) {
-    console.error('Dodo webhook rejected payment: amount below list price');
+  // A discounted signup can legitimately be $0, so only a negative is rejected.
+  // The product id is the gate that keeps an unknown product out.
+  if (expected && paidMinor !== null && paidMinor < 0) {
+    console.error('Dodo webhook rejected payment: invalid amount');
     return;
   }
 
