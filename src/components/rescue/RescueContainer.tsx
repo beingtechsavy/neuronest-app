@@ -6,6 +6,7 @@ import { generateSessionId } from '@/types/rescue';
 import { createActionGenerator } from '@/lib/rescue/actionGenerator';
 import { saveSession, daysSinceLastSession, getPendingRescueSession, clearPendingRescueSession } from '@/lib/rescue/anonymousSession';
 import { trackEvent } from '@/lib/rescue/rescueAnalytics';
+import { supabase } from '@/lib/supabaseClient';
 import { transitionRescueState } from '@/lib/rescue/stateMachine';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
@@ -18,6 +19,7 @@ import CompletionScreen from './CompletionScreen';
 import StopScreen from './StopScreen';
 import OptionalSave from './OptionalSave';
 import ResumePrompt from './ResumePrompt';
+import SavedConfirmation from './SavedConfirmation';
 import NeuroNestMark from '@/components/NeuroNestMark';
 import { Button, Card } from '@/components/ui';
 
@@ -57,7 +59,18 @@ export default function RescueContainer() {
   const [state, setState] = useState<RescueState>({ status: 'landing' });
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+
+  // The save dialog's copy depends on this, so resolve it before anyone finishes.
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setSignedIn(Boolean(data.session));
+    });
+    return () => { active = false; };
+  }, []);
 
   // Track landing view
   useEffect(() => {
@@ -398,6 +411,44 @@ export default function RescueContainer() {
     }
   }, [state]);
 
+  const handleSaveOptional = useCallback(async () => {
+    const current = state;
+    if (current.status !== 'optional-save') return;
+
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+
+      // Signed out: the local copy is already written by handleSave. Carry the
+      // intent into signup so the rescue comes back afterwards.
+      if (!session) {
+        window.location.href = '/signup?from=rescue';
+        return;
+      }
+
+      const response = await fetch('/api/rescue/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ session: current.sessionData, saveTaskText: true }),
+      });
+      if (!response.ok) throw new Error('Unable to save Rescue history');
+
+      clearPendingRescueSession();
+      setState({ status: 'saved', sessionData: current.sessionData });
+    } catch (error) {
+      // Stay exactly where they are and say what happened. Bouncing a signed-in
+      // person to signup is the bug this replaced.
+      console.error('Rescue save error:', error);
+      setSaveError('Could not save to your account. This session is kept on this device — try again.');
+    } finally {
+      setSaving(false);
+    }
+  }, [state]);
+
   // ── Render based on state ──
 
   const shouldReduceMotion = useReducedMotion();
@@ -541,11 +592,18 @@ export default function RescueContainer() {
         return (
           <OptionalSave
             sessionData={state.sessionData}
-            onSave={() => {
-              window.location.href = '/signup?from=rescue';
-            }}
+            onSave={handleSaveOptional}
             onSkip={handleSkipSave}
-            saving={false}
+            saving={saving}
+            signedIn={signedIn === true}
+            error={saveError}
+          />
+        );
+      case 'saved':
+        return (
+          <SavedConfirmation
+            sessionData={state.sessionData}
+            onAnother={() => setState({ status: 'landing' })}
           />
         );
       case 'resume-prompt':

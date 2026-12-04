@@ -59,8 +59,23 @@ next-env.d.ts
 !docs/brand/
 !docs/brand/*.md
 *.sql
-!docs/migrations/20261012_launch_safety.sql
-!docs/migrations/20261029_donations_supporters.sql
+!docs/migrations/*.sql
+
+# Outreach material is business-critical; keep it backed up in git.
+!scripts/campus-contacts/*.md
+
+# Local tooling scratch
+.opencode/
+
+# Local media, logs, and scraped data. These are large or contain other
+# people's data; they belong on disk, not in the repository.
+*.mp4
+*.mov
+*.log
+docs/voice/
+docs/leads/
+scripts/campus-contacts/raw/
+.claude/settings.local.json
 ENVIRONMENT_VARIABLES.md
 QUICK_SETUP_CHECKLIST.md
 AI_BREAKDOWN_DATABASE_SCHEMA.sql

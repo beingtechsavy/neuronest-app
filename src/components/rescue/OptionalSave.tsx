@@ -11,15 +11,22 @@ interface OptionalSaveProps {
   onSave: () => void;
   onSkip: () => void;
   saving: boolean;
+  /** Signed-in users are never asked to create an account. */
+  signedIn?: boolean;
+  error?: string | null;
 }
 
-export default function OptionalSave({ sessionData, onSave, onSkip, saving }: OptionalSaveProps) {
+export default function OptionalSave({ sessionData, onSave, onSkip, saving, signedIn = false, error }: OptionalSaveProps) {
   return (
     <Modal
       isOpen
       onClose={onSkip}
       title="Save this session?"
-      description="A free account keeps your rescue history, so you can look back at what worked."
+      description={
+        signedIn
+          ? 'It goes into your Rescue history, on every device you sign in to.'
+          : 'A free account keeps your rescue history, so you can look back at what worked.'
+      }
     >
       <IconBadge tone="brand" size="lg" className="mb-5">
         <Save size={22} aria-hidden="true" />
@@ -32,18 +39,22 @@ export default function OptionalSave({ sessionData, onSave, onSkip, saving }: Op
         <p className="font-medium capitalize text-[#F2F3F5]">{sessionData.status}</p>
       </CardInset>
 
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-[#FF6B6B]">{error}</p>
+      )}
+
       <ModalActions>
         <Button variant="ghost" onClick={onSkip}>
-          Skip for now
+          Not now
         </Button>
         <Button
           onClick={() => {
-            setPendingRescueSession(sessionData);
+            if (!signedIn) setPendingRescueSession(sessionData);
             onSave();
           }}
           disabled={saving}
         >
-          {saving ? 'Saving…' : 'Create a free account'}
+          {saving ? 'Saving…' : signedIn ? 'Save to my history' : 'Create a free account'}
         </Button>
       </ModalActions>
     </Modal>

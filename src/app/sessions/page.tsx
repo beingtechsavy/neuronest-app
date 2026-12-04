@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Clock, CheckCircle, PauseCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getSessions } from '@/lib/rescue/anonymousSession';
@@ -43,6 +44,12 @@ export default function SessionsPage() {
   return (
     <div className="min-h-[100dvh] bg-[#1E1F22]">
       <PageShell>
+        <Link
+          href="/dashboard"
+          className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#949BA4] transition-colors hover:text-[#2DD4BF]"
+        >
+          ← Back to dashboard
+        </Link>
         <PageHeader
           title="Previous Rescue sessions"
           description="Every time you got unstuck, newest first."

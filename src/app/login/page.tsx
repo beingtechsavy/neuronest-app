@@ -18,6 +18,13 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
+  // Where the guard sent them from. Only same-origin paths are honoured.
+  const rawRedirect = searchParams.get('redirect')
+  const hasExplicitRedirect = Boolean(
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//'),
+  )
+  const nextPath = hasExplicitRedirect ? (rawRedirect as string) : '/dashboard'
+
   // Check for error parameters in URL
   useEffect(() => {
     const urlError = searchParams.get('error')
@@ -44,7 +51,7 @@ function LoginForm() {
     if (error) {
       setError(error.message)
     } else {
-      router.push('/dashboard')
+      router.push(nextPath)
     }
 
     setLoading(false)
@@ -55,7 +62,7 @@ function LoginForm() {
     <AuthShell>
       <AuthHeading title="Log in to NeuroNest" />
 
-      <GoogleSignInButton mode="signin" />
+      <GoogleSignInButton mode="signin" next={hasExplicitRedirect ? nextPath : undefined} />
 
       <AuthDivider label="or continue with email" />
 

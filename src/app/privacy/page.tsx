@@ -68,8 +68,8 @@ export default function PrivacyPolicy() {
                 We do not sell, trade, or otherwise transfer your personal information to third parties except in the following circumstances:
               </p>
               <ul className="mb-4 list-disc pl-5 space-y-1.5">
-                <li><strong>Service Providers:</strong> We share information with trusted third-party service providers who assist us in operating our service</li>
-                <li><strong>Payment Processing:</strong> Payment information is shared with our payment processor to process transactions</li>
+                <li><strong>Service Providers:</strong> We share information with trusted third-party service providers who assist us in operating our service, including our hosting and database providers (Vercel, Supabase) and our email provider</li>
+                <li><strong>Payment Processing:</strong> Pro subscriptions are sold and processed by Dodo Payments, which acts as the merchant of record; donations are processed by Razorpay. Card details are handled by them and are never stored by us</li>
                 <li><strong>Legal Requirements:</strong> We may disclose information if required by law or to protect our rights</li>
                 <li><strong>Business Transfers:</strong> Information may be transferred in connection with a merger, acquisition, or sale of assets</li>
               </ul>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
@@ -19,6 +19,16 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [nextPath, setNextPath] = useState<string | undefined>(undefined)
+
+  // Honour ?redirect=/pricing (or any same-origin path) so someone who tried to
+  // upgrade lands back where they were instead of at the dashboard.
+  useEffect(() => {
+    const redirect = new URLSearchParams(window.location.search).get('redirect')
+    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+      setNextPath(redirect)
+    }
+  }, [])
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -70,10 +80,18 @@ export default function SignupPage() {
           // Continue anyway - dashboard will handle it
         }
 
-        // Only the rescue flow returns to /rescue; a normal signup lands on the dashboard.
+        // Three destinations, in priority order: the page they were trying to
+        // use, the rescue they were mid-way through, or the dashboard.
         const fromRescue = new URLSearchParams(window.location.search).get('from') === 'rescue'
-        setMessage(fromRescue ? 'Account created. Taking you to your first rescue…' : 'Account created. Taking you to your dashboard…')
-        addTimeout(() => router.push(fromRescue ? '/rescue?resume=pending' : '/dashboard'), 1000)
+        const target = nextPath || (fromRescue ? '/rescue?resume=pending' : '/dashboard')
+        setMessage(
+          nextPath
+            ? 'Account created. Taking you back to where you were…'
+            : fromRescue
+              ? 'Account created. Taking you to your first rescue…'
+              : 'Account created. Taking you to your dashboard…',
+        )
+        addTimeout(() => router.push(target), 1000)
       } else if (data.user && !data.session) {
         // This shouldn't happen with email confirmation disabled, but handle it
         setMessage('Account created. Check your email to confirm, then log in.')
@@ -94,7 +112,7 @@ export default function SignupPage() {
         description="One small next action is all we ask for. No credit card, no setup ritual."
       />
 
-      <GoogleSignInButton mode="signup" />
+      <GoogleSignInButton mode="signup" next={nextPath} />
 
       <AuthDivider label="or sign up with email" />
 

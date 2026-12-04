@@ -293,6 +293,38 @@ export async function createDodoCheckoutSession(input: {
   return { sessionId: data.session_id, checkoutUrl: data.checkout_url };
 }
 
+/**
+ * Signed link into Dodo's customer portal, where a subscriber can update their
+ * card or cancel. Without this the app has no cancellation path of its own.
+ */
+export async function createDodoPortalLink(
+  customerId: string,
+  returnUrl?: string,
+): Promise<string | null> {
+  const config = getDodoConfig();
+  if (!config.apiKey || !customerId) return null;
+
+  const url =
+    `${apiBase(config.environment)}/customers/${encodeURIComponent(customerId)}` +
+    `/customer-portal/session?return_url=${encodeURIComponent(returnUrl || config.returnUrl)}`;
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+    });
+    if (!response.ok) {
+      console.error('Dodo portal session failed:', response.status, (await response.text()).slice(0, 200));
+      return null;
+    }
+    const data = (await response.json()) as { link?: string; portal_url?: string; url?: string };
+    return data.link || data.portal_url || data.url || null;
+  } catch (error) {
+    console.error('Dodo portal exception:', error instanceof Error ? error.message : 'unknown');
+    return null;
+  }
+}
+
 // ── Storage hygiene ─────────────────────────────────────────────────────────
 
 const PII_KEYS = new Set([

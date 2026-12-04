@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient';
-import { effectivePlan } from './plans';
+import { effectivePlan, PLAN_LIMITS as SERVER_PLAN_LIMITS } from './plans';
 
 export type PlanType = 'free' | 'pro';
 export type LimitFeature = 'subjects' | 'ai' | 'flashcards';
@@ -27,6 +27,8 @@ export interface UsageCheckResult {
   plan_type: PlanType;
 }
 
+// Numbers come from plans.ts so the display can never promise a limit the
+// server does not enforce. Only the marketing copy lives here.
 const PLAN_LIMITS: Record<PlanType, {
   subjects: number;
   aiBreakdowns: number;
@@ -34,9 +36,7 @@ const PLAN_LIMITS: Record<PlanType, {
   features: string[];
 }> = {
   free: {
-    subjects: 3,
-    aiBreakdowns: 3,
-    flashcards: 0,
+    ...SERVER_PLAN_LIMITS.free,
     features: [
       'Unlimited Rescue sessions',
       'Local Rescue history',
@@ -46,9 +46,7 @@ const PLAN_LIMITS: Record<PlanType, {
     ],
   },
   pro: {
-    subjects: 999999,
-    aiBreakdowns: 20,
-    flashcards: 0,
+    ...SERVER_PLAN_LIMITS.pro,
     features: [
       'Everything in Free',
       'Cloud Rescue history',

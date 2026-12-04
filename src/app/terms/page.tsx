@@ -53,17 +53,24 @@ export default function TermsOfService() {
               </p>
               <ul className="mb-4 list-disc pl-5 space-y-1.5">
                 <li><strong>Free Plan:</strong> Limited features with usage restrictions</li>
-                <li><strong>Pro Plan ($9/month or $79/year):</strong> Full access to all features</li>
+                <li><strong>Pro Plan ($7/month or $70/year):</strong> Full access to all features</li>
               </ul>
               <p className="mb-4">
-                Subscription fees are billed monthly in advance. You may cancel your subscription at any time through your account settings.
+                Subscription fees are billed in advance. Pro subscriptions renew automatically
+                until cancelled. You can cancel at any time from the Dodo Payments customer
+                portal linked in your receipt; access continues until the end of the period you
+                have paid for.
               </p>
             </section>
 
             <section>
               <h2 className="mb-2 mt-8 text-lg font-bold tracking-tight text-[#F2F3F5]">5. Payment Terms</h2>
               <p className="mb-4">
-                By subscribing to a paid plan, you agree to pay all applicable fees. Payments are processed securely through our payment processor. All fees are non-refundable except as required by law or as specified in our refund policy.
+                By subscribing to a paid plan, you agree to pay all applicable fees.
+                Pro subscriptions are sold and processed by Dodo Payments, which acts as the
+                merchant of record and handles applicable sales tax and VAT. Donations are
+                processed by Razorpay. All fees are non-refundable except as required by law or
+                as specified in our refund policy.
               </p>
             </section>
 

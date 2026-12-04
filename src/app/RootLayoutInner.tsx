@@ -1,18 +1,62 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { supabase } from '@/lib/supabaseClient';
 import { SupabaseProvider } from '@/components/SupabaseProvider';
 import { ToastProvider } from '@/components/ToastProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import Sidebar from '@/components/SideBar'; 
+import Sidebar from '@/components/SideBar';
 import Topbar from '@/components/TopBar';
+
+// Exact public paths.
+const PUBLIC_PATHS = new Set([
+  '/', '/login', '/signup', '/forgot-password', '/reset-password',
+  '/features', '/pricing', '/terms', '/privacy', '/refund', '/contact',
+  '/rescue', '/sessions',
+]);
+
+// SEO landing pages live under /start/<slug> and must never wear the app shell.
+const PUBLIC_PREFIXES = ['/start'];
+
+function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_PATHS.has(pathname)) return true;
+  return PUBLIC_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 export default function RootLayoutInner({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const isAppPage = !['/', '/login', '/signup', '/forgot-password', '/reset-password', '/features', '/pricing', '/terms', '/privacy', '/refund', '/contact', '/rescue', '/sessions'].includes(pathname);
+  // null = still checking, true = signed in, false = signed out.
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
+  const isAppPage = !isPublicPath(pathname);
+
+  // One session read for the whole app. Screens no longer have to guess.
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) setHasSession(Boolean(data.session));
+    });
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      setHasSession(Boolean(session));
+    });
+    return () => {
+      active = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Every authenticated surface is gated here, once, instead of per page.
+  useEffect(() => {
+    if (!isAppPage || hasSession !== false) return;
+    const target = `${pathname}${typeof window !== 'undefined' ? window.location.search : ''}`;
+    router.replace(`/login?redirect=${encodeURIComponent(target)}`);
+  }, [isAppPage, hasSession, pathname, router]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(max-width: 1023px)');
@@ -46,6 +90,21 @@ export default function RootLayoutInner({ children }: { children: ReactNode }) {
       document.removeEventListener('keydown', handleEscape);
     };
   }, [isMobileSidebarOpen]);
+
+  // Holding the app shell back until we know who this is prevents a signed-out
+  // visitor from seeing a sidebar full of doors that do not open.
+  if (isAppPage && hasSession !== true) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#1E1F22]" role="status" aria-live="polite">
+        <Loader2
+          size={22}
+          className="animate-spin text-[#2DD4BF] motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        <span className="sr-only">Checking your session…</span>
+      </div>
+    );
+  }
 
   return (
     <ErrorBoundary>

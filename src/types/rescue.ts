@@ -63,7 +63,8 @@ export type RescueState =
   | { readonly status: 'completed'; readonly taskText: string; readonly friction: FrictionType; readonly finalAction: RescueAction; readonly actions: readonly RescueAction[]; readonly completedAction: boolean }
   | { readonly status: 'stopped'; readonly taskText: string; readonly friction: FrictionType; readonly lastAction: RescueAction; readonly actions: readonly RescueAction[] }
   | { readonly status: 'resume-prompt'; readonly sessionData: RescueSessionData }
-  | { readonly status: 'optional-save'; readonly sessionData: RescueSessionData };
+  | { readonly status: 'optional-save'; readonly sessionData: RescueSessionData }
+  | { readonly status: 'saved'; readonly sessionData: RescueSessionData };
 
 // ────────────────────────────────────────────────────
 // Analytics events — privacy-safe (no raw text)

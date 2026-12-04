@@ -5,10 +5,12 @@ import { supabase } from '@/lib/supabaseClient'
 
 interface GoogleSignInButtonProps {
   mode: 'signin' | 'signup'
+  /** Where to land after OAuth. Same-origin paths only; defaults to the dashboard. */
+  next?: string
   className?: string
 }
 
-export default function GoogleSignInButton({ mode, className = '' }: GoogleSignInButtonProps) {
+export default function GoogleSignInButton({ mode, next, className = '' }: GoogleSignInButtonProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,9 +24,13 @@ export default function GoogleSignInButton({ mode, className = '' }: GoogleSignI
       // Post-OAuth landing target, carried in a short-lived cookie so the
       // Supabase redirect allowlist stays exactly `/auth/callback`.
       const fromRescue = new URLSearchParams(window.location.search).get('from') === 'rescue'
-      document.cookie = `auth_next=${encodeURIComponent(
-        fromRescue ? '/rescue?resume=pending' : '/dashboard'
-      )}; path=/; max-age=600; samesite=lax`
+      const requested =
+        next && next.startsWith('/') && !next.startsWith('//')
+          ? next
+          : fromRescue
+            ? '/rescue?resume=pending'
+            : '/dashboard'
+      document.cookie = `auth_next=${encodeURIComponent(requested)}; path=/; max-age=600; samesite=lax`
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',

@@ -40,8 +40,11 @@ export default function RefundPolicy() {
               <ul className="mb-4 list-disc pl-5 space-y-1.5">
                  <li><strong>Pro monthly subscriptions:</strong> Full refund within 30 days of the initial purchase</li>
                  <li><strong>Pro annual subscriptions:</strong> Refund eligibility is reviewed under the same initial-purchase guarantee</li>
-                <li><strong>Annual subscriptions:</strong> Pro-rated refund based on unused time</li>
               </ul>
+              <p className="mb-4">
+                Refunds are issued to the original payment method through Dodo Payments, our
+                merchant of record, and usually appear within 5–10 business days.
+              </p>
             </section>
 
             <section>

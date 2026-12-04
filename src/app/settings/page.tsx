@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useUser } from '@supabase/auth-helpers-react';
-import { Loader2, Moon, Sun, Coffee, Utensils, Clock, Brain, Zap, Trash2 } from 'lucide-react';
+import { Loader2, Moon, Sun, Coffee, Utensils, Clock, Brain, Zap, Trash2, CreditCard } from 'lucide-react';
 import { useToastContext } from '@/components/ToastProvider';
 import { useTimeouts } from '@/hooks/useTimeout';
 import UsageDashboard from '@/components/UsageDashboard';
@@ -29,6 +29,35 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [deletingSessions, setDeletingSessions] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
+
+  // Cancellation and card updates live in Dodo's portal; this is the only path
+  // in the product to either, so it must not be hidden behind a receipt email.
+  const openBillingPortal = async () => {
+    setPortalError(null);
+    setPortalLoading(true);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      if (!session) {
+        setPortalError('Sign in to manage your subscription.');
+        return;
+      }
+      const response = await fetch('/api/payments/dodo/portal', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const data = await response.json() as { url?: string; error?: string };
+      if (!response.ok || !data.url) {
+        throw new Error(data.error || 'Unable to open the billing portal');
+      }
+      window.location.href = data.url;
+    } catch (error) {
+      setPortalError(error instanceof Error ? error.message : 'Unable to open the billing portal');
+    } finally {
+      setPortalLoading(false);
+    }
+  };
 
   const deleteRescueHistory = async () => {
     if (!user || !window.confirm('Delete your cloud Rescue history? This cannot be undone.')) return;
@@ -120,6 +149,20 @@ export default function SettingsPage() {
 
         <div className="space-y-6">
           <UsageDashboard />
+
+          <SectionCard
+            icon={<CreditCard size={18} />}
+            title="Billing"
+            description="Change your card or cancel Pro in the Dodo Payments portal. Pro is sold and billed by Dodo, our merchant of record."
+          >
+            <Button variant="secondary" onClick={openBillingPortal} disabled={portalLoading}>
+              <CreditCard size={16} />
+              {portalLoading ? 'Opening…' : 'Manage subscription'}
+            </Button>
+            {portalError && (
+              <p role="alert" className="mt-3 text-sm text-[#FF6B6B]">{portalError}</p>
+            )}
+          </SectionCard>
 
           <SectionCard
             icon={<Trash2 size={18} />}
