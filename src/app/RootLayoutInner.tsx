@@ -14,7 +14,7 @@ import Topbar from '@/components/TopBar';
 const PUBLIC_PATHS = new Set([
   '/', '/login', '/signup', '/forgot-password', '/reset-password',
   '/features', '/pricing', '/terms', '/privacy', '/refund', '/contact',
-  '/rescue', '/sessions',
+  '/rescue', '/sessions', '/students',
 ]);
 
 // SEO landing pages live under /start/<slug> and must never wear the app shell.

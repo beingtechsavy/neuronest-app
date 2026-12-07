@@ -22,9 +22,30 @@ export default function LandingPageClient() {
 
         {/* ---- Hero ---- */}
         <header className="py-10 sm:py-16">
-          <div className="mb-8 flex items-center gap-3">
-            <NeuroNestMark size={44} />
-            <span className="text-base font-bold tracking-tight">NeuroNest</span>
+          {/* Account row sits top-right because that is where returning users
+              look first; a login buried under the fold reads as "new users only". */}
+          <div className="mb-8 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <NeuroNestMark size={40} />
+              <span className="text-base font-bold tracking-tight">NeuroNest</span>
+            </div>
+            <nav aria-label="Account" className="flex items-center gap-1 sm:gap-2">
+              <Link
+                href="/students"
+                className="hidden min-h-11 items-center rounded-xl px-3 text-sm text-[#949BA4] transition-colors hover:text-[#F2F3F5] sm:inline-flex"
+              >
+                Campus access
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-[#DBDEE1] transition-colors hover:text-[#F2F3F5]"
+              >
+                Log in
+              </Link>
+              <Link href="/signup" className={buttonClass({ size: 'md' })}>
+                Get started
+              </Link>
+            </nav>
           </div>
 
           <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
@@ -59,6 +80,18 @@ export default function LandingPageClient() {
               <p className="mt-4 flex items-center gap-2 text-sm text-[#949BA4]">
                 <ShieldCheck size={16} className="shrink-0" aria-hidden="true" />
                 No account required to start.
+              </p>
+
+              {/* Secondary by design: a second filled button here would compete
+                  with the rescue CTA. This is a reader who already has a code. */}
+              <p className="mt-2 text-sm text-[#949BA4]">
+                On a campus programme?{' '}
+                <Link
+                  href="/students"
+                  className="font-medium text-[#2DD4BF] underline underline-offset-4 hover:text-[#5EEAD4]"
+                >
+                  Redeem your code
+                </Link>
               </p>
             </div>
 
